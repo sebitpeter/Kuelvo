@@ -1,0 +1,14 @@
+﻿node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+coverage/
+uploads/
+
+src/generated/prisma/
