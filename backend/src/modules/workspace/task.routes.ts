@@ -25,7 +25,11 @@ import {
   serializeTask
 } from "./task.mapper.js";
 
+import checklistRoutes from "./checklist.routes.js";
+
 const router = Router();
+
+router.use("/checklist", checklistRoutes);
 
 router.get("/", async (req, res, next) => {
   try {

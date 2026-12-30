@@ -52,13 +52,14 @@ enum ActionType {
 }
 
 model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  name          String?
-  passwordHash  String?
-  preferredMode AppMode  @default(campus)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  checklistImports ChecklistImport[]
+  id               String            @id @default(uuid())
+  email            String            @unique
+  name             String?
+  passwordHash     String?
+  preferredMode    AppMode           @default(campus)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   conversations     Conversation[]
   memories          Memory[]
@@ -228,4 +229,20 @@ model Reminder {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, remindAt, completed])
+}
+
+model ChecklistImport {
+  id          String   @id @default(uuid())
+  userId      String
+  messageId   String
+  mode        AppMode
+  requestHash String
+  taskIds     Json
+  taskCount   Int
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageId])
+  @@index([userId, mode])
 }

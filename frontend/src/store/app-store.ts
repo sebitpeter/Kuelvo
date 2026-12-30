@@ -42,6 +42,7 @@ interface AppState {
   deleteMemory: (id: string) => void;
 
   addTask: (task: Task) => void;
+  mergeServerTasks: (tasks: Task[]) => void;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
 
@@ -57,6 +58,7 @@ interface AppState {
   ) => void;
 
   saveChecklist: (messageId: string, tasks: Task[]) => void;
+  markChecklistSaved: (messageId: string) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -133,6 +135,24 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
+      mergeServerTasks: (tasks) =>
+        set((state) => ({
+          tasks: [
+            ...state.tasks.filter(
+              (task) =>
+                task.source !== "server" &&
+                !tasks.some(
+                  (serverTask) =>
+                    serverTask.id === task.id
+                )
+            ),
+            ...tasks.map((task) => ({
+              ...task,
+              source: "server" as const
+            }))
+          ]
+        })),
+
       addTask: (task) =>
         set((state) => ({
           tasks: [...state.tasks, task],
@@ -201,6 +221,20 @@ export const useAppStore = create<AppState>()(
               : action
           ),
         })),
+
+      markChecklistSaved: (messageId) =>
+        set((state) => {
+          if (state.savedMessageIds.includes(messageId)) {
+            return state;
+          }
+
+          return {
+            savedMessageIds: [
+              ...state.savedMessageIds,
+              messageId
+            ]
+          };
+        }),
 
       saveChecklist: (messageId, tasks) =>
         set((state) => {

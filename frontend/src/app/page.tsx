@@ -7,6 +7,7 @@ import ConnectionStatus from "@/components/status/connection-status";
 import Navigation from "@/components/layout/navigation";
 import MemoryDrawer from "@/components/memory/memory-drawer";
 import MemorySyncProvider from "@/components/memory/memory-sync-provider";
+import TaskSyncProvider from "@/components/workspace/task-sync-provider";
 import MemoryManager from "@/components/memory/memory-manager";
 import ChatPanel from "@/components/chat/chat-panel";
 import SmartNudges from "@/components/nudges/smart-nudges";
@@ -22,6 +23,7 @@ export default function Home() {
   return (
     <div className="flex min-h-dvh flex-col">
       <MemorySyncProvider />
+      <TaskSyncProvider />
       <Header />
 
       <div className="border-b border-border bg-white">

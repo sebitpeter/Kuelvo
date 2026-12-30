@@ -34,6 +34,7 @@ export interface MemoryItem {
 }
 
 export interface Task {
+  source?: "local" | "server";
   id: string;
   title: string;
   description?: string;

@@ -10,6 +10,7 @@ export function toTask(
 ): Task {
   return {
     id: task.id,
+    source: "server",
     title: task.title,
     description: task.description ?? undefined,
     status: task.status,

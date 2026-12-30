@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { generateId } from "@/lib/generate-id";
 
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { useAppStore } from "@/store/app-store";
+import { checklistSync } from "@/services/api/checklist-sync";
 import { generateResponse } from "@/services/ai-service";
 import { proposeAction } from "@/services/action-proposal";
 import { createSessionMemory } from "@/services/session-service";
@@ -26,6 +27,13 @@ import ApprovalPanel from "@/components/approval/approval-panel";
 export default function ChatPanel() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [savingChecklistId, setSavingChecklistId] =
+    useState<string | null>(null);
+
+  const [checklistError, setChecklistError] = useState("");
+  const [checklistNotice, setChecklistNotice] = useState("");
+
+  const checklistLock = useRef(false);
   const savedMessages = useAppStore((state) => state.savedMessageIds);
 
   const fileInput = useRef<HTMLInputElement>(null);
@@ -34,7 +42,7 @@ export default function ChatPanel() {
   const messages = useAppStore((state) => state.messages);
   const memories = useAppStore((state) => state.memories);
   const addMessage = useAppStore((state) => state.addMessage);
-  const saveChecklist = useAppStore((state) => state.saveChecklist);
+  const markChecklistSaved = useAppStore((state) => state.markChecklistSaved);
   const addFile = useAppStore((state) => state.addFile);
 
   const currentMessages = messages.filter(
@@ -158,17 +166,61 @@ export default function ChatPanel() {
     }
   }
 
-  function saveTasks(messageId: string, tasks: string[]) {
-    saveChecklist(
-      messageId,
-      tasks.map((title) => ({
-        id: generateId(),
-        title,
-        status: "todo",
-        priority: "medium",
-        mode,
-      }))
+  async function saveTasks(
+    messageId: string,
+    tasks: string[]
+  ) {
+    if (checklistLock.current || tasks.length === 0) return;
+
+    const store = useAppStore.getState();
+
+    if (store.savedMessageIds.includes(messageId)) return;
+
+    const message = store.messages.find(
+      (item) => item.id === messageId
     );
+
+    if (!message || message.role !== "assistant") return;
+
+    checklistLock.current = true;
+
+    setSavingChecklistId(messageId);
+    setChecklistError("");
+    setChecklistNotice("");
+
+    try {
+      const result = await checklistSync.save({
+        messageId,
+        mode: message.mode,
+        tasks
+      });
+
+      markChecklistSaved(messageId);
+
+      if (!result.workspaceRefreshed) {
+        setChecklistNotice(
+          "Checklist saved to the database. Refresh your Workspace to retrieve the tasks."
+        );
+      } else if (result.alreadyImported) {
+        setChecklistNotice(
+          "This checklist was already saved. No duplicate tasks were created."
+        );
+      } else {
+        setChecklistNotice(
+          `${result.count} tasks saved to your workspace.`
+        );
+      }
+
+    } catch (error) {
+      setChecklistError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save checklist. Please try again."
+      );
+    } finally {
+      checklistLock.current = false;
+      setSavingChecklistId(null);
+    }
   }
 
   function attachFiles(files: FileList | null) {
@@ -340,20 +392,26 @@ export default function ChatPanel() {
                 message.suggestedTasks.length > 0 && (
                   <button
                     type="button"
-                    disabled={savedMessages.includes(message.id)}
+                    disabled={savedMessages.includes(message.id) || savingChecklistId !== null}
                     onClick={() =>
-                      saveTasks(
+                      void saveTasks(
                         message.id,
                         message.suggestedTasks ?? []
                       )
                     }
                     className="mt-4 flex items-center gap-2 rounded-lg border border-primary px-3 py-2 text-xs font-medium text-primary hover:bg-primary-light disabled:opacity-50"
                   >
-                    <ListPlus size={16} />
+                    {savingChecklistId === message.id ? (
+                      <LoaderCircle size={16} className="animate-spin" />
+                    ) : (
+                      <ListPlus size={16} />
+                    )}
 
-                    {savedMessages.includes(message.id)
-                      ? "Saved to workspace"
-                      : "Save checklist to workspace"}
+                    {savingChecklistId === message.id
+                      ? "Saving checklist..."
+                      : savedMessages.includes(message.id)
+                        ? "Saved to workspace"
+                        : "Save checklist to workspace"}
                   </button>
                 )}
             </div>
@@ -370,6 +428,24 @@ export default function ChatPanel() {
           </div>
         )}
       </div>
+
+      {checklistError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {checklistError}
+        </div>
+      )}
+
+      {checklistNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-primary bg-primary-light p-3 text-sm text-primary"
+        >
+          {checklistNotice}
+        </div>
+      )}
 
       <ApprovalPanel />
 
